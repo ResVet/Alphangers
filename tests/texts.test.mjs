@@ -369,6 +369,26 @@ test('registerLabels names texts, a blok\'s own texts once for every blok', () =
   assert.equal(listCopy().find((g) => g.id === 't-l').items.find((i) => i.key === 't-l.a').label, 'Teks satu');
 });
 
+test('the text list tells bloks with the same name apart by their title', async () => {
+  const { buildTextList } = await import('../src/edit/sheet.js');
+  registerLabels({ 't-m.*.name': 'Nama kartu', 't-m.*.title': 'Judul kartu' });
+  const page = [
+    { key: 't-m.x1.name', d: 'Blok 7' }, { key: 't-m.x1.title', d: 'Tahap satu' },
+    { key: 't-m.x2.name', d: 'Blok 7' }, { key: 't-m.x2.title', d: 'Tahap dua' },
+    { key: 't-m.y1.name', d: 'Blok 8' }, { key: 't-m.y1.title', d: 'Lain' },
+  ];
+  const labels = (saved) => Object.fromEntries(buildTextList({ page, saved }).flatMap((g) => g.items).map((i) => [i.key, i.label]));
+  assert.deepEqual(labels({}), {
+    't-m.x1.name': 'Nama kartu · Blok 7 · Tahap satu', 't-m.x1.title': 'Judul kartu · Blok 7 · Tahap satu',
+    't-m.x2.name': 'Nama kartu · Blok 7 · Tahap dua', 't-m.x2.title': 'Judul kartu · Blok 7 · Tahap dua',
+    't-m.y1.name': 'Nama kartu · Blok 8', 't-m.y1.title': 'Judul kartu · Blok 8',
+  });
+  // once renamed, a blok shares its name with no other and shows it alone
+  const renamed = labels({ 't-m.x2.name': 'Blok 9' });
+  assert.equal(renamed['t-m.x1.title'], 'Judul kartu · Blok 7');
+  assert.equal(renamed['t-m.x2.title'], 'Judul kartu · Blok 9');
+});
+
 test('every text has a plain name in the editor lists, unique in its group', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const keys = [...new Set([...realKeys().map((i) => i.key), ...[...html.matchAll(/data-k[pt]?="([^"]+)"/g)].map((m) => m[1])])];

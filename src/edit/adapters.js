@@ -807,6 +807,15 @@ const CARD_FIELDS = [
   { f: 'note', label: 'Catatan di halaman blok ini', opt: true, multi: true },
 ];
 
+// "Kartu Blok 4", with the card's title after it when another card on the page has the same
+// name (the three Blok 4 OSPE sets), so the forms are not all called the same
+function cardName(el, name) {
+  const nameOf = (c) => c.querySelector('[data-k$=".name"]')?.textContent || '';
+  const title = el.querySelector('[data-k$=".title"]')?.textContent || '';
+  const twin = [...(el.parentElement?.querySelectorAll('.to-blk[data-b]') || [])].some((c) => c !== el && nameOf(c) === name);
+  return 'Kartu ' + name + (twin && title ? ' · ' + title : '');
+}
+
 async function tryoutCardForm(ctx, el) {
   const bid = el.dataset.b;
   const prefix = 'to.' + bid + '.';
@@ -822,7 +831,7 @@ async function tryoutCardForm(ctx, el) {
     placeholder: defs[x.f] || '', hint: x.hint || (x.opt ? 'Kosongkan supaya tidak tampil.' : 'Kosongkan untuk kembali ke teks bawaan.'),
   }));
   await openForm({
-    title: 'Kartu ' + (own('name') ? t[prefix + 'name'] : defs.name || bid),
+    title: cardName(el, own('name') ? t[prefix + 'name'] : defs.name || bid),
     sub: open ? 'Teks di kartu try out dan di halaman bloknya.' : 'Teks di kartu try out. Soal blok ini belum masuk.',
     fields,
     value: Object.fromEntries(fields.map((x) => [x.name, own(x.name) ? t[prefix + x.name] : defs[x.name]])),
@@ -847,7 +856,7 @@ function clickThrough(el) {
 const tryoutCard = {
   kind: 'tryout',
   selector: '#panel .to-blk[data-b]',
-  label: (el) => 'Kartu ' + (el.querySelector('[data-k$=".name"]')?.textContent || ''),
+  label: (el) => cardName(el, el.querySelector('[data-k$=".name"]')?.textContent || ''),
   covers: (el, key) => CARD_FIELDS.some((x) => key === 'to.' + el.dataset.b + '.' + x.f),
   actions: (el, ctx) => [
     { label: 'Ubah teks', primary: true, run: () => tryoutCardForm(ctx, el) },

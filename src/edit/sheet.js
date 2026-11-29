@@ -427,9 +427,13 @@ export function buildTextList({ reg = [], page = [], saved = {}, order = [], gro
   const pageBy = new Map(page.map((p) => [p.key, p]));
   // A text every blok has (to.b3.title) is named once for all of them; each row adds its blok's
   // name as the card shows it (or the blok's id), or the list would hold several "Kartu blok: judul".
+  // Bloks on the page that share a name (the three Blok 4 OSPE sets) add their title too.
+  const shown = (k) => String(ownKey(saved, k) && saved[k] ? saved[k] : pageBy.get(k)?.d || '');
   const ofPart = (part, key) => {
-    const k = key.split('.')[0] + '.' + part + '.name';
-    return String(ownKey(saved, k) && saved[k] ? saved[k] : pageBy.get(k)?.d || '');
+    const head = key.split('.')[0], k = head + '.' + part + '.name', name = shown(k);
+    const twin = name && page.some((p) => p.key !== k && p.key.startsWith(head + '.') && p.key.split('.').length === 3 && p.key.endsWith('.name') && shown(p.key) === name);
+    const title = twin ? shown(head + '.' + part + '.title') : '';
+    return title ? name + ' · ' + title : name;
   };
   for (const s of special) {
     group(s.group).items.push({ vars: [], kind: 'k', ph: '', h: '', ...s });

@@ -497,6 +497,10 @@ html.static .stage{position:relative}
 /* try out */
 :root{--red:#ff7a6b;--amb:#f4c65a}
 .to-bar-c{display:flex;align-items:center;justify-content:flex-end;min-width:0}
+/* a crumb long enough to wrap on a phone (a blok named with its title) stays on the right, clear
+   of the back button, and breaks between its parts, not inside "Blok 4" */
+.to-bar-c .p-crumb{margin-left:12px;text-align:right}
+.to-bar-c .p-crumb>[data-k]{display:inline-block}
 .to-prog{position:absolute;left:0;right:0;bottom:-7px;height:14px;pointer-events:none;opacity:0;transition:opacity .4s}
 #panel.to-running .to-prog{opacity:1}
 .to-prog svg{width:100%;height:14px;overflow:visible}

@@ -328,11 +328,17 @@ for (const [w, h] of [[390, 844], [1280, 800]]) {
     assert.equal(await s.ev(() => document.title), 'Try Out OSPE · ALPHANGERS');
     assert.equal(await s.ev(() => document.querySelector('.p-ttl').textContent.replace(/\s+/g, ' ').trim()), 'Try Out OSPE');
 
-    // home: its four bloks, Blok 3 and Blok 4 have banks, the OSPE credit, its own page note key
-    assert.deepEqual(await s.ev(() => [...document.querySelectorAll('.to-blk')].map((b) => b.dataset.b)), ['o1', 'o2', 'o3', 'o4']);
-    const card = await s.ev(() => { const b = document.querySelector('.to-blk.on'); return [b.dataset.b, b.querySelector('.to-bm').textContent, b.querySelector('.to-bby').textContent]; });
-    assert.deepEqual([card[0], card[2]], ['o3', 'Disusun Praktikum Alphangers']);
-    assert.match(card[1], /^3 soal · 2 topik/);
+    // home: newest first. Blok 4 has three banks, all numbered 04 and told apart by their title,
+    // the two new ones marked Baru; Blok 3 has the OSPE credit; Blok 1 and 2 have no bank yet
+    assert.deepEqual(await s.ev(() => [...document.querySelectorAll('.to-blk')].map((b) => b.dataset.b)), ['o4t2', 'o4h', 'o4', 'o3', 'o2', 'o1']);
+    const heads = await s.ev(() => [...document.querySelectorAll('.to-blk')].map((b) => [b.dataset.b, b.querySelector('.to-bn').textContent, b.querySelector('[data-k$=".name"]').textContent, !!b.querySelector('.to-nb')]));
+    assert.deepEqual(heads, [['o4t2', '04', 'Blok 4', true], ['o4h', '04', 'Blok 4', true], ['o4', '04', 'Blok 4', false], ['o3', '03', 'Blok 3', false], ['o2', '02', 'Blok 2', false], ['o1', '01', 'Blok 1', false]]);
+    assert.deepEqual(await s.ev(() => ['o4t2', 'o4h', 'o4'].map((b) => document.querySelector(`.to-blk.on[data-b="${b}"] .to-bs`).textContent)), ['Anatomi tahap 2', 'Histologi', 'Anatomi tahap 1']);
+    assert.equal(await s.ev(() => document.querySelector('.to-blk.on[data-b="o4t2"] .to-nb').textContent), 'Baru');
+    assert.deepEqual(await s.ev(() => [...document.querySelectorAll('.to-blk.off')].map((b) => [b.dataset.b, b.dataset.n])), [['o2', '2'], ['o1', '1']]);
+    const card = await s.ev(() => { const b = document.querySelector('.to-blk.on[data-b="o3"]'); return [b.querySelector('.to-bm').textContent, b.querySelector('.to-bby').textContent]; });
+    assert.equal(card[1], 'Disusun Praktikum Alphangers');
+    assert.match(card[0], /^3 soal · 2 topik/);
     assert.equal(await s.ev(() => document.querySelector('.to-note').dataset.k), 'to.ospe.note');
     assert.equal(await s.ev(() => document.querySelector('.p-next strong').textContent), 'Integrated Teaching →');
     assert.ok(await fits(s), 'home fits');
@@ -347,7 +353,7 @@ for (const [w, h] of [[390, 844], [1280, 800]]) {
     await s.page.click('[data-act="gin"]');
     await s.page.waitForSelector('.to-start', { timeout: 10000 });
     assert.equal(await s.ev(() => history.state.ch), 'tryout-ospe');
-    assert.match(await s.ev(() => document.querySelector('.p-crumb').textContent), /^Try Out OSPE · Blok 3/);
+    assert.equal(await s.ev(() => document.querySelector('.p-crumb').textContent), 'Try Out OSPE · Blok 3', 'a name no other bank has shows alone');
     assert.equal(await s.ev(() => document.querySelector('[data-act="mode"][data-v="ujian"] b').textContent), 'Simulasi OSPE');
     assert.equal(await s.ev(() => document.querySelector('.to-by').textContent), 'Disusun Praktikum Alphangers');
     const secs = await s.ev(() => [...document.querySelectorAll('.to-sec-h h3')].map((x) => x.textContent));
@@ -379,7 +385,7 @@ for (const [w, h] of [[390, 844], [1280, 800]]) {
     await s.page.click('#toFoot [data-act="finish"]');
     await s.page.click('.to-dlg [data-dok]');
     await s.page.waitForSelector('#toScore');
-    assert.match(await s.ev(() => document.querySelector('.to-result .lbl').textContent), /^Latihan · Blok 3/);
+    assert.equal(await s.ev(() => document.querySelector('.to-result .lbl').textContent), 'Latihan · Blok 3');
 
     // a timed run is "Simulasi OSPE" in the history
     await s.page.click('[data-act="again"]');
@@ -392,7 +398,7 @@ for (const [w, h] of [[390, 844], [1280, 800]]) {
     await s.page.click('#toFoot [data-act="finish"]');
     await s.page.click('.to-dlg [data-dok]');
     await s.page.waitForSelector('#toScore');
-    assert.match(await s.ev(() => document.querySelector('.to-result .lbl').textContent), /^Simulasi OSPE · Blok 3/);
+    assert.equal(await s.ev(() => document.querySelector('.to-result .lbl').textContent), 'Simulasi OSPE · Blok 3');
     await s.page.click('[data-act="again"]');
     await s.page.waitForSelector('.to-hl');
     assert.deepEqual(await s.ev(() => [...document.querySelectorAll('.to-hr-m b')].map((b) => b.textContent.split(' · ')[0])), ['Simulasi OSPE', 'Latihan']);
@@ -413,6 +419,79 @@ for (const [w, h] of [[390, 844], [1280, 800]]) {
     await s.page.waitForSelector('.to-start', { timeout: 10000 });
     assert.equal(await s.ev(() => document.querySelector('[data-act="mode"][data-v="ujian"] b').textContent), 'Simulasi CBT');
     assert.match(await s.ev(() => document.querySelector('.p-crumb').textContent), /^Try Out · Blok 3/);
+    await done(s);
+  });
+}
+
+for (const [w, h] of [[390, 844], [1280, 800]]) {
+  test(`Try Out OSPE, three banks in Blok 4: each named with its title wherever the page names it (${w}x${h})`, async () => {
+    const s = await open({ cbt: 'ok', w, h, ch: 'tryout-ospe', ready: '.to-blk.on[data-b="o4t2"]' });
+    const crumb = () => s.ev(() => document.querySelector('.p-crumb').textContent);
+    assert.ok(await fits(s), 'six cards fit');
+    await s.page.click('.to-blk.on[data-b="o4t2"]');
+    await gate(s, 'masuk');
+    assert.equal(await crumb(), 'Try Out OSPE · Blok 4 · Anatomi tahap 2');
+    await s.page.click('[data-act="gin"]');
+    await s.page.waitForSelector('.to-start', { timeout: 10000 });
+    assert.equal(await crumb(), 'Try Out OSPE · Blok 4 · Anatomi tahap 2');
+    assert.deepEqual(await s.ev(() => [...document.querySelectorAll('.p-crumb [data-k]')].map((e) => e.dataset.k)), ['to.ospe.crumb', 'to.o4t2.name', 'to.o4t2.title']);
+    assert.equal(await s.ev(() => document.querySelector('.to-h').textContent), 'Anatomi tahap 2');
+    assert.equal(await s.ev(() => document.querySelector('[data-act="reset"]').textContent), 'Hapus semua data try out Blok 4 · Anatomi tahap 2');
+    assert.ok(await fits(s), 'setup fits');
+    await axe(s, 'setup of a Blok 4 bank');
+    await shot(s, 'ospe-b4-setup');
+
+    // the reset dialog names the bank the same way; cancel changes nothing
+    await s.page.click('[data-act="reset"]');
+    await s.page.waitForSelector('.to-dlg.on');
+    assert.match(await s.ev(() => document.getElementById('toDlgD').textContent), /untuk Blok 4 · Anatomi tahap 2 dihapus/);
+    await s.page.click('.to-dlg .to-btn[data-dx]');
+    await s.page.waitForFunction(() => !document.querySelector('.to-dlg'));
+
+    // practice in bank order; an unfinished session is named on its card
+    await s.page.click('[data-act="sq"]');
+    await s.page.click('[data-act="so"]');
+    await s.page.click('.to-start');
+    await s.page.waitForSelector('#toQ .to-o');
+    await s.page.click('.to-o[data-o="0"]');
+    await s.page.click('[data-act="check"]');
+    await s.page.waitForSelector('.to-fb.ok');
+    await s.page.click('#toBack');
+    await s.page.waitForSelector('.to-resume');
+    assert.equal(await s.ev(() => document.querySelector('.to-resume .lbl').textContent), 'Sesi belum selesai · Blok 4 · Anatomi tahap 2');
+    await s.page.click('[data-act="resume"]');
+    await s.page.waitForSelector('.to-fb.ok');
+    await s.page.click('#toFoot [data-act="next"]');
+    await s.page.click('.to-o[data-o="1"]');
+    await s.page.click('[data-act="check"]');
+    await s.page.waitForSelector('.to-fb.ok');
+    await s.page.click('#toFoot [data-act="next"]');
+    await s.page.waitForSelector('#toSa');
+    await s.page.click('#toSa');
+    await s.page.keyboard.type('radius');
+    await s.page.click('#toFoot [data-act="check"]');
+    await s.page.waitForSelector('.to-fb.ok');
+    await s.page.click('#toFoot [data-act="finish"]');
+    await s.page.click('.to-dlg [data-dok]');
+    await s.page.waitForSelector('#toScore');
+    assert.equal(await s.ev(() => document.querySelector('.to-result .lbl').textContent), 'Latihan · Blok 4 · Anatomi tahap 2');
+    assert.equal(await crumb(), 'Hasil · Blok 4 · Anatomi tahap 2');
+    assert.equal(await s.ev(() => document.getElementById('toScore').textContent), '100,0');
+    assert.ok(await fits(s), 'result fits');
+    await shot(s, 'ospe-b4-result');
+    await s.page.click('[data-act="review"]');
+    await s.page.waitForSelector('.to-review');
+    assert.equal(await crumb(), 'Pembahasan · Blok 4 · Anatomi tahap 2');
+
+    // the other new bank: its own title, its own scores
+    await s.page.goBack(); await s.page.waitForSelector('#toScore');
+    await s.page.goBack(); await s.page.waitForSelector('.to-start');
+    await s.page.goBack(); await s.page.waitForSelector('.to-blk.on[data-b="o4h"]');
+    await s.page.click('.to-blk.on[data-b="o4h"]');
+    await s.page.waitForSelector('.to-start', { timeout: 10000 });
+    assert.equal(await crumb(), 'Try Out OSPE · Blok 4 · Histologi');
+    assert.equal(await s.ev(() => localStorage.getItem('alpha.to.v1.hist.o4h')), null);
+    assert.equal(await s.ev(() => JSON.parse(localStorage.getItem('alpha.to.v1.hist.o4t2')).length), 1);
     await done(s);
   });
 }
@@ -533,7 +612,7 @@ for (const [w, h] of [[390, 844], [1280, 800]]) {
     await s.page.click('#toFoot [data-act="finish"]');
     await s.page.click('.to-dlg [data-dok]');
     await s.page.waitForSelector('#toScore');
-    assert.match(await s.ev(() => document.querySelector('.to-result .lbl').textContent), /^Latihan · Blok 4 · isian$/);
+    assert.match(await s.ev(() => document.querySelector('.to-result .lbl').textContent), /^Latihan · Blok 4 · Anatomi tahap 1 · isian$/);
     assert.equal(await s.ev(() => document.getElementById('toScore').textContent), '100,0');
 
     // Simulasi: answers are only typed; Enter moves on, and on the last question it asks to finish

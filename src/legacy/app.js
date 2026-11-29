@@ -63,10 +63,12 @@ function svgI(id){ return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICON
 // the try out below and shows the banks of its kind (src/data/cbt.json, "kind", Try Out CBT when
 // absent): its blok cards, where its preferences are kept, and the page-text keys of the few texts
 // that differ between the kinds (src/copy/tryout.js): the name on the access card, the crumb in
-// the bar, the name of the timed mode and the page note. Every other text is shared.
+// the bar, the name of the timed mode and the page note. Every other text is shared. The OSPE
+// cards run newest first, and a blok may have more than one bank (o4t2 and o4h are Blok 4 next
+// to o4): a card's number comes from the blok in its id.
 var TKIND = {
   tryout: { bloks: ['b1', 'b2', 'b3', 'b4'], def: 'b2', name: 'to.pass', crumb: 'to.crumb', sim: 'to.sim', pref: 'pref', note: 'to.note', noteWhat: 'Catatan buat halaman try out' },
-  ospe: { bloks: ['o1', 'o2', 'o3', 'o4'], def: 'o3', name: 'to.ospe.pass', crumb: 'to.ospe.crumb', sim: 'to.ospe.sim', pref: 'pref.ospe', note: 'to.ospe.note', noteWhat: 'Catatan buat halaman try out OSPE' }
+  ospe: { bloks: ['o4t2', 'o4h', 'o4', 'o3', 'o2', 'o1'], def: 'o4t2', name: 'to.ospe.pass', crumb: 'to.ospe.crumb', sim: 'to.ospe.sim', pref: 'pref.ospe', note: 'to.ospe.note', noteWhat: 'Catatan buat halaman try out OSPE' }
 };
 function isTry(c){ return !!(c && c.kind && Object.prototype.hasOwnProperty.call(TKIND, c.kind)); }
 var CH = [], BY = {}, URLS = {}, TOTAL = '00';
@@ -980,7 +982,7 @@ function makeTry(KIND){
   function resumeCard(s){
     var b = M(s.blok) || { name: '' }, done = Object.keys(s.ans).length, cur = clamp(s.cur | 0, 0, s.ids.length - 1);
     var tm = s.limit ? kHTML('to.resume.left', { t: fmtT(s.limit - s.used) }) : kHTML('to.resume.run', { t: fmtT(s.used) });
-    return '<div class="to-resume p-rv" style="--pd:.3s"><div><p class="lbl">' + kHTML('to.resume.k') + ' · ' + bt(s.blok, 'name', b.name) + '</p>' +
+    return '<div class="to-resume p-rv" style="--pd:.3s"><div><p class="lbl">' + kHTML('to.resume.k') + ' · ' + bn(s.blok, b) + '</p>' +
       '<p class="to-rs-t">' + modeHtml(s.mode) + ', ' + kHTML('to.resume.at', { n: cur + 1, total: s.ids.length }) + '</p>' +
       '<p class="to-rs-m">' + kHTML('to.resume.done', { n: done }) + ' · ' + tm + '</p></div>' +
       '<div class="to-rs-b"><button class="to-btn pri" type="button" data-act="resume" data-b="' + s.blok + '" data-cur="lanjut">' + kHTML('to.resume.go') + '</button>' +
@@ -993,6 +995,15 @@ function makeTry(KIND){
   function bt(bid, f, v){ return '<span data-k="to.' + esc(bid) + '.' + f + '">' + esc(v || '') + '</span>'; }
   // the same as plain text, for a dialog
   function btText(bid, f, v){ var k = 'to.' + bid + '.' + f; return Object.prototype.hasOwnProperty.call(TXT, k) && TXT[k] ? TXT[k] : v; }
+  // The blok a bank belongs to, from the digits in its id (o4t2 is Blok 4); the card's place
+  // when the id has none.
+  function blokNo(bid, k){ var d = String(bid).match(/\d+/); return d ? +d[0] : k + 1; }
+  // A bank named the way the page names it. Two banks of this kind with the same name (the
+  // Blok 4 OSPE sets) are told apart by their title; a name no other bank has shows alone.
+  function twin(bid){ var m = M(bid); return !!(m && m.name) && MAN.banks.some(function(o){ return o && o.id !== bid && o.name === m.name; }); }
+  function bn(bid, b){ b = b || M(bid) || { name: '' }; return bt(bid, 'name', b.name) + (twin(bid) ? ' · ' + bt(bid, 'title', b.title) : ''); }
+  // the same as plain text, for a dialog
+  function bnText(bid, b){ b = b || M(bid) || { name: '' }; return btText(bid, 'name', b.name) + (twin(bid) ? ' · ' + btText(bid, 'title', b.title) : ''); }
 
   // "Disusun <name>": the word and the name are page texts. The line shows once it has a name
   // (data-empty, kept up to date by the page texts, hides it; src/lib/texts.js).
@@ -1022,7 +1033,7 @@ function makeTry(KIND){
     // Every text on a card is a page text (to.<blok>.*), changed from the card's own form in the
     // editor; the credit line shows once it has a name.
     var cards = ids.map(function(bid, k){
-      var m = M(bid), n = k + 1, key = 'to.' + bid + '.';
+      var m = M(bid), n = blokNo(bid, k), key = 'to.' + bid + '.';
       if(!m) return '<button class="to-blk off" type="button" data-act="soon" data-b="' + esc(bid) + '" data-n="' + n + '" aria-disabled="true">' +
         '<span class="to-bn" aria-hidden="true">0' + n + '</span><span class="to-bt" data-k="' + key + 'name">Blok ' + n + '</span>' +
         '<span class="to-bs" data-k="' + key + 'soon">Soalnya belum masuk</span>' + creditHtml(key, '', 'span', 'to-bby') +
@@ -1076,7 +1087,7 @@ function makeTry(KIND){
   function vSetup(){
     var b = B(V.bid), P = pref(), s = blokStats(V.bid), live = sessOf(V.bid), h = hist(V.bid), tp = tpOf(V.bid), ty = tyOf(V.bid), mode = modeOf(V.bid);
     var key = 'to.' + V.bid + '.';
-    setBar('<span class="p-crumb">' + kHTML(K.crumb) + ' · ' + bt(V.bid, 'name', b.name) + '</span>'); progSet(0);
+    setBar('<span class="p-crumb">' + kHTML(K.crumb) + ' · ' + bn(V.bid, b) + '</span>'); progSet(0);
     var tpCount = {}, tyCount = {}; scopeOf(V.bid).forEach(function(q){ tpCount[q.tp] = (tpCount[q.tp] || 0) + 1; tyCount[q.t] = (tyCount[q.t] || 0) + 1; });
     // a filter that would match nothing in this bank is not offered
     var tpKeys = Object.keys(b.topics).filter(function(k){ return tpCount[k]; }), nTypes = Object.keys(tyCount).length;
@@ -1132,7 +1143,7 @@ function makeTry(KIND){
         (n ? kHTML(mode === 'ujian' ? 'to.start.sim' : mode === HD ? 'to.start.hd' : 'to.start.lat', { n: n }) : kHTML('to.start.none')) + ' <b aria-hidden="true">→</b></button>' +
         (n ? '' : kHTML('to.start.hint', null, 'p', 'to-hint')) + '</div>' +
       hl + refsHtml(b) +
-      '<div class="to-foot-links"><button type="button" class="to-link" data-act="reset">' + kHTML('to.reset') + ' ' + bt(V.bid, 'name', b.name) + '</button></div>' +
+      '<div class="to-foot-links"><button type="button" class="to-link" data-act="reset">' + kHTML('to.reset') + ' ' + bn(V.bid, b) + '</button></div>' +
     '</div>';
   }
 
@@ -1528,7 +1539,7 @@ function makeTry(KIND){
   }
   function vResult(res){
     var b = B(res.blok);
-    setBar('<span class="p-crumb">' + kHTML('to.res.crumb') + ' · ' + bt(res.blok, 'name', b.name) + '</span>'); progSet(1);
+    setBar('<span class="p-crumb">' + kHTML('to.res.crumb') + ' · ' + bn(res.blok, b) + '</span>'); progSet(1);
     var h = hist(res.blok), prev = h.filter(function(r){ return r.id !== res.id; })[0];
     var delta = prev ? res.score - prev.score : null;
     var tps = Object.keys(b.topics).filter(function(k){ return res.byTp[k]; }).map(function(k){
@@ -1537,7 +1548,7 @@ function makeTry(KIND){
     }).join('');
     var wrong = res.salah + res.kosong;
     root.innerHTML = '<div class="p-wrap to-wrap to-result">' +
-      '<p class="lbl">' + modeHtml(res.mode) + ' · ' + bt(res.blok, 'name', b.name) + (res.label ? ' · ' + esc(res.label) : '') + '</p>' +
+      '<p class="lbl">' + modeHtml(res.mode) + ' · ' + bn(res.blok, b) + (res.label ? ' · ' + esc(res.label) : '') + '</p>' +
       '<div class="to-mon"><svg class="to-mon-ecg" viewBox="0 0 600 90" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="' + ecgPath(600, 90, 3.2) + '"/></svg>' +
         '<div class="to-mon-r">' + kHTML('to.res.score', null, 'span', 'lbl') + '<b class="to-score" id="toScore" tabindex="-1" data-focus data-v="' + res.score + '">' + fmtScore(res.score) + '</b>' +
         '<span class="to-mon-s">' + kHTML('to.res.ok', { ok: res.benar, n: res.n }) + (delta != null ? ' · ' + kHTML('to.res.delta', { d: (delta >= 0 ? '+' : '') + fmtScore(delta) }, 'em', delta >= 0 ? 'up' : 'down') : '') + '</span></div></div>' +
@@ -1558,7 +1569,7 @@ function makeTry(KIND){
   // review
   function vReview(res){
     var b = B(res.blok), f = V.filter || 'all', sr = {}; stars(res.blok).forEach(function(id){ sr[id] = 1; });
-    setBar('<span class="p-crumb">' + kHTML('to.rev') + ' · ' + bt(res.blok, 'name', b.name) + '</span>'); progSet(1);
+    setBar('<span class="p-crumb">' + kHTML('to.rev') + ' · ' + bn(res.blok, b) + '</span>'); progSet(1);
     var counts = { all: 0, no: 0, blank: 0, flag: 0, ok: 0 };
     var items = res.ids.map(function(id, k){
       var q = b.by[id]; if(!q) return null;
@@ -1688,7 +1699,7 @@ function makeTry(KIND){
     V.view = 'gate'; V.gb = bid; V.gw = want; V.grid = st && st.rid || null;
     panel.classList.remove('to-running'); wm(false);
     kSet($('#toBackT', panel), 'ch.back');
-    setBar('<span class="p-crumb">' + kHTML(K.crumb) + ' · ' + bt(bid, 'name', m.name) + '</span>'); progSet(0);
+    setBar('<span class="p-crumb">' + kHTML(K.crumb) + ' · ' + bn(bid, m) + '</span>'); progSet(0);
     // a quick open shows no waiting screen at all
     var t = setTimeout(function(){ if(my === gseq) drawGate(bid, { s: 'wait' }); }, 140);
     busyG++;
@@ -1880,7 +1891,7 @@ function makeTry(KIND){
       gseq++; V.gw = V.view; V.grid = V.rid;
       panel.classList.remove('to-running'); wm(false);
       kSet($('#toBackT', panel), 'ch.back');
-      setBar('<span class="p-crumb">' + kHTML(K.crumb) + ' · ' + bt(bid, 'name', M(bid).name) + '</span>'); progSet(0);
+      setBar('<span class="p-crumb">' + kHTML(K.crumb) + ' · ' + bn(bid) + '</span>'); progSet(0);
       drawGate(bid, st);
       return;
     }
@@ -1951,7 +1962,7 @@ function makeTry(KIND){
       case 'start': startFromSetup(); break;
       case 'hist': V.filter = 'all'; go('review', 'push', { rid: t.getAttribute('data-rid'), b: V.bid }); break;
       case 'reset':
-        confirmBox({ title: 'to.dlg.reset.h', body: 'to.dlg.reset.p', vars: { blok: btText(V.bid, 'name', B(V.bid).name) }, ok: 'to.dlg.reset.ok', danger: true }, function(){
+        confirmBox({ title: 'to.dlg.reset.h', body: 'to.dlg.reset.p', vars: { blok: bnText(V.bid, B(V.bid)) }, ok: 'to.dlg.reset.ok', danger: true }, function(){
           ['sess.', 'hist.', 'stat.', 'star.'].forEach(function(p){ del(p + V.bid); }); S = null; LAST = null; vSetup(); bindCursor(panel); toast(tx('to.toast.reset'));
         });
         break;

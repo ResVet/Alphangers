@@ -55,12 +55,38 @@
       "id": "o4",
       "kv": 1,
       "name": "Blok 4",
-      "title": "Struktur Jaringan dan Organ Tubuh Manusia I",
+      "title": "Anatomi tahap 1",
       "sem": "Semester 1",
       "n": 4,
       "topics": 3,
-      "file": "/cbt/o4.01ad8c5d8b.bin",
-      "bytes": 970,
+      "file": "/cbt/o4.253509d0d6.bin",
+      "bytes": 942,
+      "kind": "ospe"
+    },
+    {
+      "id": "o4t2",
+      "kv": 1,
+      "name": "Blok 4",
+      "title": "Anatomi tahap 2",
+      "sem": "Semester 1",
+      "n": 3,
+      "topics": 2,
+      "file": "/cbt/o4t2.676e0b88b7.bin",
+      "bytes": 505,
+      "new": true,
+      "kind": "ospe"
+    },
+    {
+      "id": "o4h",
+      "kv": 1,
+      "name": "Blok 4",
+      "title": "Histologi",
+      "sem": "Semester 1",
+      "n": 2,
+      "topics": 2,
+      "file": "/cbt/o4h.7852899f72.bin",
+      "bytes": 611,
+      "new": true,
       "kind": "ospe"
     }
   ]

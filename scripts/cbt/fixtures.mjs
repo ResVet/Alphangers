@@ -156,7 +156,7 @@ const o3 = {
 // text: two things in any order, an "atau" key, two accepted spellings under a picture, and a
 // note for answers only the student can judge (the key names two of the four chewing muscles).
 const o4 = {
-  id: 'o4', kind: 'ospe', name: 'Blok 4', title: 'Struktur Jaringan dan Organ Tubuh Manusia I', sem: 'Semester 1',
+  id: 'o4', kind: 'ospe', name: 'Blok 4', title: 'Anatomi tahap 1', sem: 'Semester 1',
   topics: { tulang: 'Tulang & sendi', otot: 'Otot', jar: 'Sel & jaringan' },
   q: [
     { id: 'r01', t: 'mc', tp: 'tulang', q: 'Tulang yang membentuk dahi adalah…', o: ['Os frontale', 'Os parietale', 'Os occipitale'], a: [0] },
@@ -169,7 +169,29 @@ const o4 = {
   ],
 };
 
-const meta = { b3: { new: true } };
+// Two more OSPE Blok 4 banks with the same name as o4, so the page tells the three apart by
+// their title. No pictures: ordinary multiple choice, a typed answer, and one question that asks
+// for both right options, with an explanation.
+const o4t2 = {
+  id: 'o4t2', kind: 'ospe', name: 'Blok 4', title: 'Anatomi tahap 2', sem: 'Semester 1',
+  topics: { atas: 'Lengan', dada: 'Dinding dada' },
+  q: [
+    { id: 's01', t: 'mc', tp: 'atas', q: 'Tulang lengan atas disebut…', o: ['Humerus', 'Radius', 'Ulna', 'Femur'], a: [0] },
+    { id: 's02', t: 'mc', tp: 'dada', q: 'Jumlah pasang tulang rusuk pada orang dewasa adalah…', o: ['10', '12', '14'], a: [1] },
+    { id: 's03', t: 'sa', tp: 'atas', q: 'Sebutkan tulang di sisi jempol pada lengan bawah.', a: ['Radius'] },
+  ],
+};
+const o4h = {
+  id: 'o4h', kind: 'ospe', name: 'Blok 4', title: 'Histologi', sem: 'Semester 1',
+  topics: { epi: 'Epitel', ikat: 'Jaringan ikat' },
+  q: [
+    { id: 'u01', t: 'mc', tp: 'epi', q: 'Epitel yang hanya terdiri dari satu lapis sel disebut…', o: ['Epitel selapis', 'Epitel berlapis', 'Epitel bertingkat'], a: [0] },
+    { id: 'u02', t: 'mc', tp: 'ikat', q: 'Sel yang biasa ditemukan di jaringan ikat adalah…', o: ['Fibroblas', 'Neuron', 'Makrofag', 'Sel otot jantung'], a: [0, 2], ma: 1,
+      e: 'Fibroblas membuat serat jaringan ikat, makrofag ikut tinggal di sana. Neuron dan sel otot jantung bukan sel jaringan ikat.' },
+  ],
+};
+
+const meta = { b3: { new: true }, o4t2: { new: true }, o4h: { new: true } };
 const master = parseSecret(SECRET);
 
 async function put(name, bytes) {
@@ -209,7 +231,7 @@ async function sealBank(src, kv = 1) {
 
 await mkdir(OUT, { recursive: true });
 for (const f of await readdir(OUT)) if (f.endsWith('.bin')) await rm(join(OUT, f));
-const banks = [await sealBank(b2), await sealBank(b3), await sealBank(b4), await sealBank(o3), await sealBank(o4)];
+const banks = [await sealBank(b2), await sealBank(b3), await sealBank(b4), await sealBank(o3), await sealBank(o4), await sealBank(o4t2), await sealBank(o4h)];
 const manifest = { v: 1, note: 'Fake banks for tests and the mock build. Made by scripts/cbt/fixtures.mjs.', secret: SECRET, banks };
 await writeFile(join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 console.log(banks.map((b) => `${b.file} ${b.bytes} B, ${b.n} soal`).join('\n'));
