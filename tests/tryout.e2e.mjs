@@ -672,6 +672,148 @@ for (const [w, h] of [[390, 844], [1280, 800]]) {
 }
 
 for (const [w, h] of [[390, 844], [1280, 800]]) {
+  test(`Try Out OSPE, typed answers: old runs brought in line, the button under the box, a phone's Enter, hints (${w}x${h})`, async () => {
+    const s = await open({ cbt: 'ok', w, h, ch: 'tryout-ospe', ready: '.to-blk.on[data-b="o4"]' });
+    const phone = w < 900;
+    // a Simulasi run stored before the change: "malleus incus" (no comma) was wrong then
+    const T = Date.UTC(2026, 10, 30, 3, 0);
+    await s.ev((t) => {
+      localStorage.setItem('alpha.to.v1.hist.o4', JSON.stringify([{ id: 'old1', blok: 'o4', mode: 'ujian', at: t, n: 3, benar: 1, salah: 2, kosong: 0, score: 33.3, used: 95, limit: 180,
+        byTp: { tulang: [0, 1], otot: [0, 1], jar: [1, 1] }, ids: ['r02', 'r03', 'r04'], perm: {}, flag: {}, chk: {}, label: 'isian', auto: false,
+        ans: { r02: { v: 'malleus incus' }, r03: { v: 'pterygoideus' }, r04: { v: 'mitokondria' } } }]));
+      localStorage.setItem('alpha.to.v1.stat.o4', JSON.stringify({ r02: [1, 1, 0, t], r03: [1, 1, 0, t], r04: [1, 0, 1, t] }));
+    }, T);
+    await s.page.click('.to-blk.on[data-b="o4"]');
+    await gate(s, 'masuk');
+    await s.page.click('[data-act="gin"]');
+    await s.page.waitForSelector('.to-start', { timeout: 10000 });
+    const old = await s.ev(() => JSON.parse(localStorage.getItem('alpha.to.v1.hist.o4'))[0]);
+    assert.deepEqual([old.benar, old.salah, old.kosong, old.score, old.byTp, old.m, old.ans.r02], [2, 1, 0, 66.7, { tulang: [1, 1], otot: [0, 1], jar: [1, 1] }, 2, { v: 'malleus incus' }]);
+    assert.deepEqual(await s.ev(() => JSON.parse(localStorage.getItem('alpha.to.v1.stat.o4'))), { r02: [1, 0, 1, T], r03: [1, 1, 0, T], r04: [1, 0, 1, T] });
+    assert.equal(await s.ev(() => document.querySelector('.to-hr .to-hr-s').textContent), '66,7');
+    const stat = (id) => s.ev((k) => JSON.parse(localStorage.getItem('alpha.to.v1.stat.o4') || '{}')[k], id);
+    const verdict = () => s.ev(() => document.querySelector('.to-fb .to-vd').textContent);
+    const hints = () => s.ev(() => [...document.querySelectorAll('#toFb .to-cmp li')].map((li) => li.textContent));
+    const goBtn = () => s.ev(() => { const b = document.querySelector('#toQ [data-act="sago"]'); return b && [b.textContent, b.disabled, getComputedStyle(b).display !== 'none']; });
+    const beforeEnter = () => s.ev(() => {
+      const e = new InputEvent('beforeinput', { inputType: 'insertLineBreak', bubbles: true, cancelable: true });
+      document.getElementById('toSa').dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+
+    // Latihan, typed questions in order
+    await s.page.click('[data-act="sq"]');
+    await s.page.click('[data-act="so"]');
+    await s.page.click('[data-act="ty"][data-v="sa"]');
+    await s.page.click('.to-start');
+    await s.page.waitForSelector('#toSa');
+    // under the box, what does not count, and on a touch screen a button that checks
+    assert.equal(await s.ev(() => document.getElementById('toSaTip').textContent), 'Huruf besar dan tanda baca bebas. Jawabannya lebih dari satu? Pisahkan dengan koma.');
+    assert.equal(await s.ev(() => document.getElementById('toSa').getAttribute('aria-describedby')), 'toSaTip');
+    assert.deepEqual(await goBtn(), ['Cek', true, phone]);
+    await s.page.click('#toSa');
+    await s.page.keyboard.type('malleus incus');
+    assert.deepEqual(await goBtn(), ['Cek', false, phone]);
+    await axe(s, 'typed question with the button under the box');
+    await shot(s, 'typed-bar');
+    // the two bones without a comma match the key; the button, or a phone keyboard's Enter, checks
+    if (phone) await s.page.click('#toQ [data-act="sago"]');
+    else assert.equal(await beforeEnter(), true, 'the line break is not added');
+    await s.page.waitForSelector('.to-fb.ok');
+    assert.equal(await verdict(), 'Benar. Jawaban: Malleus dan incus');
+    assert.equal(await s.page.inputValue('#toSa'), 'malleus incus');
+    assert.equal(await s.ev(() => !!document.querySelector('#toQ .to-sa-bar')), false, 'nothing under a checked box');
+    assert.equal(await s.ev(() => document.querySelectorAll('#toFb .to-cmp').length), 0);
+
+    // Shift+Enter is a new line, the box grows with the answer, and a phone's Enter checks
+    await s.page.click('#toFoot [data-act="next"]');
+    await s.page.waitForFunction(() => /otot pengunyah/.test(document.getElementById('toQt').textContent));
+    const box = () => s.ev(() => { const t = document.getElementById('toSa'); return [t.offsetHeight, t.scrollHeight <= t.clientHeight + 1]; });
+    const [h0] = await box();
+    await s.page.click('#toSa');
+    for (const [i, m] of ['masseter', 'temporalis', 'pterygoideus medialis', 'pterygoideus lateralis'].entries()) {
+      if (i) await s.page.keyboard.press('Shift+Enter');
+      await s.page.keyboard.type(m);
+    }
+    assert.equal(await s.page.inputValue('#toSa'), 'masseter\ntemporalis\npterygoideus medialis\npterygoideus lateralis');
+    assert.equal(await s.ev(() => !!document.querySelector('.to-fb')), false, 'Shift+Enter did not check');
+    const [h1, whole] = await box();
+    assert.ok(h1 > h0 && whole, `the box grew to show it all (${h0} -> ${h1})`);
+    await s.page.fill('#toSa', 'masetter');
+    assert.equal((await box())[0], h0, 'and shrinks again');
+    assert.equal(await beforeEnter(), true);
+    await s.page.waitForSelector('.to-fb.no');
+    // not the key as written: the key, what the answer has in common with it, and the choice
+    assert.equal(await verdict(), 'Belum cocok dengan kunci. Jawaban: Temporalis atau masseter');
+    assert.deepEqual(await hints(), ['Beda tipis: masetter → masseter']);
+    assert.match(await s.ev(() => document.getElementById('toLive').textContent), /^Belum cocok dengan kunci\. Jawaban: Temporalis atau masseter\. Beda tipis: masetter → masseter\./);
+    assert.match(await s.ev(() => document.querySelector('.to-sa-own').textContent), /^Maksud jawabanmu sama dengan kunci\?/);
+    await axe(s, 'typed answer with hints');
+    assert.ok(await fits(s), 'hints fit');
+    await shot(s, 'typed-hints');
+    const t2 = (await stat('r03'))[3];
+    await s.page.click('[data-act="self"]');
+    await s.page.waitForSelector('.to-fb.ok');
+    assert.deepEqual(await hints(), [], 'no hints once counted right');
+    assert.deepEqual(await stat('r03'), [2, 1, 1, t2]);
+
+    // under the picture, a slip of the keys: the closest of the two spellings
+    await s.page.click('#toFoot [data-act="next"]');
+    await picOk(s, '#toQ .to-fig img');
+    await s.page.click('#toSa');
+    await s.page.keyboard.type('mitokondira');
+    await s.page.keyboard.press('Enter');
+    await s.page.waitForSelector('.to-fb.no');
+    assert.deepEqual(await hints(), ['Beda tipis: mitokondira → mitokondria']);
+    await s.page.click('#toFoot [data-act="finish"]');
+    await s.page.click('.to-dlg [data-dok]');
+    await s.page.waitForSelector('#toScore');
+    assert.equal(await s.ev(() => document.getElementById('toScore').textContent), '66,7');
+    const run = await s.ev(() => JSON.parse(localStorage.getItem('alpha.to.v1.hist.o4'))[0]);
+    assert.deepEqual([run.benar, run.salah, run.m], [2, 1, 2], 'a new run is scored with the new rules');
+    // the review shows the hints too
+    await s.page.click('[data-act="review"]');
+    await s.page.waitForSelector('.to-review');
+    assert.deepEqual(await s.ev(() => [...document.querySelectorAll('.to-rc.no .to-cmp li')].map((li) => li.textContent)), ['Beda tipis: mitokondira → mitokondria']);
+    await axe(s, 'review with hints');
+
+    // Simulasi: the button goes on, and on the last question it asks to finish
+    await s.page.goBack(); await s.page.waitForSelector('#toScore');
+    await s.page.click('[data-act="again"]');
+    await s.page.waitForSelector('.to-start');
+    await s.page.click('[data-act="mode"][data-v="ujian"]');
+    await s.page.click('.to-start');
+    await s.page.waitForSelector('#toSa');
+    assert.deepEqual(await goBtn(), ['Lanjut', false, phone], 'nothing typed is no reason to stop');
+    await s.page.click('#toSa');
+    await s.page.keyboard.type('malleus');
+    if (phone) await s.page.click('#toQ [data-act="sago"]');
+    else assert.equal(await beforeEnter(), true);
+    await s.page.waitForFunction(() => document.getElementById('toCnt').textContent === '2/3');
+    await s.page.click('#toFoot [data-act="next"]');
+    await s.page.waitForFunction(() => document.getElementById('toCnt').textContent === '3/3');
+    assert.deepEqual(await goBtn(), ['Selesai', false, phone]);
+    await s.page.click('#toSa');
+    await s.page.keyboard.type('Mitochondria');
+    if (phone) await s.page.click('#toQ [data-act="sago"]');
+    else await s.page.keyboard.press('Enter');
+    await s.page.waitForSelector('.to-dlg [data-dok]');
+    await s.page.click('.to-dlg [data-dok]');
+    await s.page.waitForSelector('#toScore');
+    assert.equal(await s.ev(() => document.getElementById('toScore').textContent), '33,3');
+    // a list key in the review: how many of its parts the answer has, and what is missing
+    await s.page.click('[data-act="review"]');
+    await s.page.waitForSelector('.to-review');
+    await s.page.click('[data-act="rf"][data-v="all"]');
+    assert.deepEqual(await s.ev(() => [...document.querySelectorAll('.to-rc')].map((li) => [...li.querySelectorAll('.to-cmp li')].map((x) => x.textContent))),
+      [['1 dari 2 bagian cocok', 'Kurang: incus'], [], []]);
+    assert.ok(await fits(s), 'review fits');
+    await shot(s, 'typed-review-hints');
+    await done(s);
+  });
+}
+
+for (const [w, h] of [[390, 844], [1280, 800]]) {
   test(`questions that ask for every right option: ticks, part of the answer, Simulasi and the review (${w}x${h})`, async () => {
     const s = await open({ cbt: 'ok', w, h, ready: '.to-blk.on[data-b="b4"]' });
     await s.page.click('.to-blk.on[data-b="b4"]');

@@ -10,7 +10,7 @@ import CBT from '../data/cbt.json';
 import '../copy/shell.js';
 import '../copy/tryout.js';
 import { tx, kHTML, kAttrs, kText, kSet, kAttr, copyEntry } from '../lib/texts.js';
-import { answerOk } from '../lib/answer.js';
+import { answerOk, answerOkBefore, answerHints } from '../lib/answer.js';
 
 export function startPortal(boot){
 var H = document.documentElement, B = document.body;
@@ -757,6 +757,7 @@ function makeTry(KIND){
             q.tg = Array.isArray(q.tg) ? q.tg.filter(function(k){ return Object.prototype.hasOwnProperty.call(b.tags, k) && typeof b.tags[k] === 'string'; }) : [];
             if(q.tg.indexOf(HD) >= 0) b.hd++;
           });
+          regrade(b);
         }
         BK[id] = b;
       }
@@ -771,7 +772,7 @@ function makeTry(KIND){
   function stars(bid){ return get('star.' + bid, []); }
   function hist(bid){ return get('hist.' + bid, []); }
   function sessOf(bid){
-    var s = get('sess.' + bid, null), b = B(bid);
+    var b = B(bid), s = get('sess.' + bid, null);
     if(!s || s.v !== 1 || !b || !s.ids) return null;
     s.ids = s.ids.filter(function(id){ return !!b.by[id]; });
     if(!s.ids.length){ del('sess.' + bid); return null; }
@@ -783,6 +784,42 @@ function makeTry(KIND){
   function bump(st, id, ok, now){
     var r = st[id] || [0, 0, 0, 0];
     st[id] = [r[0] + 1, r[1] + (ok ? 0 : 1), ok ? 1 : 0, now];
+  }
+  // Typed answers are compared a little differently since December 2026 (src/lib/answer.js). Runs
+  // and the unfinished session stored before that ("m" below 2) are brought in line once, when the
+  // bank opens: an answer the old rules took and the new ones do not stays right, as if counted
+  // right by hand, and one only the new rules take now counts, in the run's numbers and the stats.
+  function regrade(b){
+    if(!b.q.some(function(q){ return q.t === 'sa'; })) return;
+    var st = null;
+    var fix = function(q, a, chk, ts){
+      if(!q || q.t !== 'sa' || !a || typeof a.v !== 'string' || a.s === 1) return 0;
+      var was = answerOkBefore(q.a, a.v), now = answerOk(q.a, a.v);
+      if(was && !now){ if(chk) a.s = 1; return 0; }
+      if(!was && now && chk){ st = st || stats(b.id); selfStat(st, q.id, true, ts); return 1; }
+      return 0;
+    };
+    var h = hist(b.id), hc = false;
+    h.forEach(function(res){
+      if(!res || res.m >= 2 || !res.ans || !res.ids) return;
+      res.ids.forEach(function(id){
+        var q = b.by[id];
+        if(fix(q, res.ans[id], true, res.chk && res.chk[id] > 1 ? res.chk[id] : res.at)){
+          var t = res.byTp && res.byTp[q.tp];
+          res.benar++; res.salah = Math.max(0, res.salah - 1); if(t) t[0] = Math.min(t[1], t[0] + 1);
+          res.score = Math.round(res.benar / res.n * 1000) / 10;
+        }
+      });
+      res.m = 2; hc = true;
+    });
+    if(hc) put('hist.' + b.id, h);
+    // the unfinished session: only answers already checked in Latihan were counted
+    var s = get('sess.' + b.id, null);
+    if(s && s.v === 1 && s.ans && !(s.m >= 2)){
+      Object.keys(s.ans).forEach(function(id){ fix(b.by[id], s.ans[id], !!(s.chk && s.chk[id]), s.chk && s.chk[id]); });
+      s.m = 2; put('sess.' + b.id, s);
+    }
+    if(st) put('stat.' + b.id, st);
   }
   var PREF = get(K.pref, null) || {};
   function pref(){
@@ -1167,7 +1204,7 @@ function makeTry(KIND){
       var q = b.by[id];
       if(P.so && q.t === 'mc' && !q.ns){ var p = q.o.map(function(x, k){ return k; }); shuffle(p); perm[id] = p; }
     });
-    S = { v: 1, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), blok: V.bid, mode: mode, ids: ids, perm: perm,
+    S = { v: 1, m: 2, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), blok: V.bid, mode: mode, ids: ids, perm: perm,
       ans: {}, chk: {}, flag: {}, cur: 0, limit: (mode === 'ujian' && P.tm) ? ids.length * 60 : 0, used: 0, t0: Date.now(), label: label || '', w5: 0, w1: 0 };
     saveSess();
     if(V.view === 'setup') go('run', 'push');
@@ -1256,6 +1293,12 @@ function makeTry(KIND){
     // the answer box is drawn again when it is checked or counted right, so its typing is caught here
     qEl.addEventListener('input', function(e){ if(e.target.id === 'toSa') saInput(e); });
     qEl.addEventListener('keydown', function(e){ if(e.target.id === 'toSa') saKey(e); });
+    qEl.addEventListener('beforeinput', function(e){ if(e.target.id === 'toSa') saBefore(e); });
+    qEl.addEventListener('focusin', function(e){ if(e.target.id === 'toSa') setTimeout(saReveal, 350); });
+    qEl.addEventListener('focusout', function(e){ if(e.target.id === 'toSa') setTimeout(saReveal, 400); });
+    // the button under the box leaves the focus (and the keyboard) where it is until it acts
+    qEl.addEventListener('mousedown', function(e){ if(e.target.closest && e.target.closest('[data-act="sago"]')) e.preventDefault(); });
+    if(!vvOn && window.visualViewport){ vvOn = true; window.visualViewport.addEventListener('resize', function(){ requestAnimationFrame(saReveal); }); }
   }
   function qOrder(id){ var q = B(S.blok).by[id]; return S.perm[id] || (q.o || []).map(function(x, k){ return k; }); }
   function keyOf(q, d){ return q.t === 'tf' ? TFK[d] : MCK[d]; }
@@ -1278,13 +1321,58 @@ function makeTry(KIND){
         '<span class="to-k" aria-hidden="true">' + keyOf(q, d) + '</span><span class="to-ot">' + esc(q.o[o]) + '</span>' + (mark ? '<span class="to-mk" aria-hidden="true">' + mark + '</span>' : '') + '</button>';
     }).join('') + '</div>';
   }
-  // A typed-answer question: the box to type in, read-only once checked, green or red by then.
+  // A typed-answer question: the box to type in, read-only once checked, green or red by then. Until
+  // then a line under the box says what does not count when answers are compared, next to a button
+  // that does what Enter does: on a phone the keyboard covers the footer (with a mouse, the footer
+  // is there and the button is not shown).
   function saHtml(q, a, chk){
-    var cls = 'to-sa' + (chk ? (isOk(q, a) ? ' ok' : ' no') : '');
+    var cls = 'to-sa' + (chk ? (isOk(q, a) ? ' ok' : ' no') : ''), lat = !!S && S.mode === 'latihan';
+    var bar = chk ? '' : '<div class="to-sa-bar"><p class="to-sa-tip" id="toSaTip"' + kAttrs('to.sa.tip') + '>' + kText('to.sa.tip') + '</p>' +
+      '<button class="to-btn line to-sa-go" type="button" data-act="sago"' + (lat && a == null ? ' disabled' : '') + '>' +
+      kHTML(lat ? 'to.sa.go' : S && S.cur === S.ids.length - 1 ? 'to.sa.fin' : 'to.sa.next') + '</button></div>';
     return '<div class="' + cls + '"><label class="to-sa-l" for="toSa"' + kAttrs('to.sa.l') + '>' + kText('to.sa.l') + '</label>' +
-      '<textarea class="to-sai" id="toSa" rows="2" maxlength="300" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="' + (S && S.mode === 'latihan' ? 'done' : 'next') + '"' +
-      kAttr('kp', 'to.sa.ph') + (chk ? ' readonly' : '') + '>' + esc(saText(a)) + '</textarea></div>';
+      '<textarea class="to-sai" id="toSa" rows="2" maxlength="300" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="' + (lat ? 'done' : 'next') + '"' +
+      kAttr('kp', 'to.sa.ph') + (chk ? ' readonly' : ' aria-describedby="toSaTip"') + '>' + esc(saText(a)) + '</textarea>' + bar + '</div>';
   }
+  // On a phone the keyboard covers the lower part of the screen. While it is up over the answer
+  // box, the question gets as much room below it as the keyboard takes, so the line under the box
+  // (with its button) can always be scrolled above the keyboard, and it is, as long as the top of
+  // the box stays in view.
+  var vvOn = false;
+  function saKb(px){
+    var q = $('#toQ', panel), v = px ? px + 'px' : '';
+    if(q && q.style.marginBottom !== v) q.style.marginBottom = v;
+  }
+  function saReveal(){
+    var ta = document.activeElement, vv = window.visualViewport;
+    var bar = TOUCH && vv && ta && ta.id === 'toSa' && panel.contains(ta) && $('#toQ .to-sa-bar', panel);
+    if(!bar){ saKb(0); return; }
+    var low = vv.offsetTop + vv.height, kb = Math.round(window.innerHeight - low);
+    saKb(kb > 80 ? kb : 0);
+    var over = bar.getBoundingClientRect().bottom - (low - 12), room = ta.getBoundingClientRect().top - vv.offsetTop - 12;
+    if(over > 0 && room > 0) panel.scrollBy(0, Math.min(over, room));
+  }
+  // the box grows with what is typed in it, up to the CSS max-height
+  function saFit(){
+    var ta = $('#toSa', panel); if(!ta) return;
+    ta.style.height = 'auto';
+    var cs = getComputedStyle(ta), h = ta.scrollHeight + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+    ta.style.height = Math.ceil(h) + 'px';
+  }
+  // What a typed answer that does not match has in common with the key (src/lib/answer.js), as
+  // lines for the feedback box, or as sentences for a screen reader (say).
+  var KINDN = { os: 'os', m: 'musculus', n: 'nervus', a: 'arteria', v: 'vena', regio: 'regio' };
+  function hintLines(h){
+    if(!h) return [];
+    var l = [];
+    if(h.n > 1 && h.got < h.n) l.push(['to.sa.cmp.n', { got: h.got, n: h.n }]);
+    if(h.near.length) l.push(['to.sa.cmp.near', { a: h.near.map(function(p){ return p[0] + ' \u2192 ' + p[1]; }).join(', ') }]);
+    if(h.miss.length) l.push(['to.sa.cmp.miss', { a: h.miss.join(', ') }]);
+    if(h.extra.length) l.push(['to.sa.cmp.extra', { a: h.extra.join(', ') }]);
+    if(h.kind) l.push(['to.sa.cmp.kind', { t: KINDN[h.kind[0]] || h.kind[0], k: KINDN[h.kind[1]] || h.kind[1] }]);
+    return l;
+  }
+  function saHints(q, a){ return a && a.s !== 1 && !saAuto(q, a) ? hintLines(answerHints(q.a, saText(a))) : []; }
   // the feedback on a typed answer: the key, and when the text does not match it, a button to count
   // the answer right after all (rid: the question's id, on the review screen)
   function fbSa(q, a, blank, bid, rid){
@@ -1292,7 +1380,9 @@ function makeTry(KIND){
     var v = kHTML(blank ? 'to.fb.blank' : auto ? 'to.fb.ok' : self ? 'to.fb.self' : 'to.fb.sano', null, 'b') + ' ';
     var own = !blank && !auto ? '<p class="to-sa-own">' + kHTML(self ? 'to.sa.selfd' : 'to.sa.ask') + ' <button class="to-btn line to-sa-b" type="button" data-act="' + (rid ? 'rself' : 'self') + '"' +
       (rid ? ' data-id="' + esc(rid) + '"' : '') + '>' + kHTML(self ? 'to.sa.undo' : 'to.sa.self') + '</button></p>' : '';
-    return '<div class="to-fb ' + (ok ? 'ok' : 'no') + '"><p class="to-vd">' + v + kHTML(q.a.length > 1 ? 'to.fb.ans2' : 'to.fb.ans', { a: q.a.join(' / ') }) + '</p>' + own +
+    var hl = blank ? [] : saHints(q, a);
+    var cmp = hl.length ? '<ul class="to-cmp">' + hl.map(function(x){ return kHTML(x[0], x[1], 'li'); }).join('') + '</ul>' : '';
+    return '<div class="to-fb ' + (ok ? 'ok' : 'no') + '"><p class="to-vd">' + v + kHTML(q.a.length > 1 ? 'to.fb.ans2' : 'to.fb.ans', { a: q.a.join(' / ') }) + '</p>' + cmp + own +
       (q.e ? '<p class="to-ex">' + esc(q.e) + '</p>' : '') + figsHtml(bid, q, 'ei') + (q.n ? '<p class="to-nt">' + kHTML('to.fb.note') + esc(q.n) + '</p>' : '') + '</div>';
   }
   function fbHtml(q, order, chosen, blank, bid, rid){
@@ -1324,6 +1414,7 @@ function makeTry(KIND){
     $('#toCnt', panel).innerHTML = (i + 1) + '<small>/' + S.ids.length + '</small>';
     progSet(Object.keys(S.ans).length / S.ids.length);
     renderFoot(); navSync(); hydrate(qEl);
+    if(q.t === 'sa') saFit();
     var kh = $('#toKeys', panel); if(kh) kh.innerHTML = (q.t === 'tf' ? '<kbd>B</kbd> / <kbd>S</kbd> ' + kHTML('to.keys.pick') : q.t === 'sa' ? kHTML('to.keys.type') : '<kbd>A</kbd>-<kbd>' + MCK[Math.min(order.length, MCK.length) - 1] + '</kbd> ' + kHTML('to.keys.pick')) + ' · <kbd>Enter</kbd> ' + kHTML(S.mode === 'latihan' ? 'to.keys.chk' : 'to.keys.next') + ' · <kbd>←</kbd> <kbd>→</kbd> ' + kHTML('to.keys.move') + ' · <kbd>F</kbd> ' + kHTML('to.keys.flag');
     if(focus){ try{ $('#toQt', panel).focus({ preventScroll: true }); }catch(e){} }
     curReset(); bindCursor(panel);
@@ -1415,19 +1506,38 @@ function makeTry(KIND){
     saveSess();
     progSet(Object.keys(S.ans).length / S.ids.length);
     var cb = $('#toFoot [data-act="check"]', panel); if(cb) cb.disabled = S.ans[id] == null;
-    navSync();
+    var gb = $('#toQ [data-act="sago"]', panel); if(gb && S.mode === 'latihan') gb.disabled = S.ans[id] == null;
+    saFit(); saReveal(); navSync();
   }
   // Enter in the box checks (Latihan) or goes on, as Enter does elsewhere; Shift+Enter is a new line.
   // Escape leaves the box for the question text (where the arrow keys and F work again) instead of
   // leaving the run, and does nothing while the keyboard is still composing a word.
+  var saShift = 0;
   function saKey(e){
     if(e.key === 'Escape'){
       e.stopPropagation();
       if(!e.isComposing){ e.preventDefault(); var qt = $('#toQt', panel); if(qt) qt.focus({ preventScroll: true }); }
       return;
     }
+    saShift = e.key === 'Enter' && e.shiftKey ? Date.now() : 0;
     if(e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey || !S || paused) return;
     e.preventDefault();
+    saGo();
+  }
+  // A phone keyboard's Enter often comes with no usable key event (it is still composing a word):
+  // the line break it is about to add is what shows it, so that does what Enter does instead. The
+  // line break of a Shift+Enter just pressed stays.
+  function saBefore(e){
+    var t = e.inputType;
+    if(t !== 'insertLineBreak' && t !== 'insertParagraph') return;
+    var sh = saShift && Date.now() - saShift < 1000; saShift = 0;
+    if(sh || !S || paused) return;
+    e.preventDefault();
+    saGo();
+  }
+  // check in Latihan, else on to the next question, or on the last one, finish
+  function saGo(){
+    if(!S || paused) return;
     var id = S.ids[S.cur];
     if(S.mode === 'latihan' && !S.chk[id]){ if(S.ans[id] != null) check(); }
     else if(S.cur < S.ids.length - 1) nav(1); else askFinish();
@@ -1446,7 +1556,7 @@ function makeTry(KIND){
     var on = a.s !== 1; if(on) a.s = 1; else delete a.s;
     saveSess();
     var st = stats(S.blok); if(selfStat(st, id, on, S.chk[id])) put('stat.' + S.blok, st);
-    $('.to-sa', panel).outerHTML = saHtml(q, a, true);
+    $('.to-sa', panel).outerHTML = saHtml(q, a, true); saFit();
     $('#toFb', panel).innerHTML = fbHtml(q, [], a, false, S.blok); hydrate($('#toFb', panel));
     $('#toLive', panel).textContent = tx(on ? 'to.fb.self' : 'to.fb.sano');
     navSync(); bindCursor(panel);
@@ -1477,10 +1587,11 @@ function makeTry(KIND){
     var now = Date.now(); S.chk[id] = now; saveSess();
     var st = stats(S.blok), ok = isOk(q, a); bump(st, id, ok, now); put('stat.' + S.blok, st);
     var order = qOrder(id), focusWas = document.activeElement;
-    if(q.t === 'sa') $('.to-sa', panel).outerHTML = saHtml(q, a, true);
+    if(q.t === 'sa'){ $('.to-sa', panel).outerHTML = saHtml(q, a, true); saFit(); }
     else $('.to-opts', panel).outerHTML = optsHtml(q, order, a, true);
     $('#toFb', panel).innerHTML = fbHtml(q, order, a, false, S.blok); hydrate($('#toFb', panel));
-    $('#toLive', panel).textContent = tx(ok ? 'to.fb.ok' : q.t === 'sa' ? 'to.fb.sano' : 'to.fb.no') + ' ' + tx('to.fb.ans', { a: q.t === 'sa' ? q.a.join(' / ') : q.a.map(function(o){ return q.o[o]; }).join(q.ma ? ', ' : ' / ') }) + '.' + (q.e ? ' ' + q.e : '');
+    var hs = q.t === 'sa' ? saHints(q, a).map(function(x){ return ' ' + tx(x[0], x[1]).replace(/[^.]$/, '$&.'); }).join('') : '';
+    $('#toLive', panel).textContent = tx(ok ? 'to.fb.ok' : q.t === 'sa' ? 'to.fb.sano' : 'to.fb.no') + ' ' + tx('to.fb.ans', { a: q.t === 'sa' ? q.a.join(' / ') : q.a.map(function(o){ return q.o[o]; }).join(q.ma ? ', ' : ' / ') }) + '.' + hs + (q.e ? ' ' + q.e : '');
     renderFoot(); navSync();
     if(soundOn && AC){ try{ var t = AC.currentTime + 0.01; if(ok){ tone(t, 660, 990, 0.12, 0.05, 'sine'); tone(t + 0.1, 990, 990, 0.1, 0.035, 'sine'); } else tone(t, 220, 150, 0.22, 0.06, 'triangle'); }catch(e){} }
     var nb = $('#toFoot .pri', panel); if(nb && focusWas && focusWas.closest && focusWas.closest('#toFoot, .to-opts, .to-sa')) nb.focus({ preventScroll: true });
@@ -1520,7 +1631,7 @@ function makeTry(KIND){
     put('stat.' + S.blok, st);
     var res = { id: S.id, blok: S.blok, mode: S.mode, at: now, n: S.ids.length, benar: r.benar, salah: r.salah, kosong: r.kosong,
       score: Math.round(r.benar / S.ids.length * 1000) / 10, used: Math.round(S.used), limit: S.limit, byTp: r.byTp,
-      ids: S.ids, perm: S.perm, ans: S.ans, flag: S.flag, chk: S.chk, label: S.label, auto: !!auto };
+      ids: S.ids, perm: S.perm, ans: S.ans, flag: S.flag, chk: S.chk, label: S.label, auto: !!auto, m: 2 };
     var h = hist(S.blok); h.unshift(res); if(h.length > 25) h.length = 25; put('hist.' + S.blok, h);
     del('sess.' + S.blok); S = null; LAST = res;
     if(auto) toast(tx('to.toast.auto'));
@@ -1988,6 +2099,7 @@ function makeTry(KIND){
       case 'picre': var pim = $('img', t.closest('.to-fig')); if(pim){ pim.removeAttribute('src'); loadPic(pim); } break;
       case 'pick': pick(+t.getAttribute('data-o')); break;
       case 'check': check(); break;
+      case 'sago': saGo(); break;
       case 'self': selfMark(); break;
       case 'rself': rselfMark(t.getAttribute('data-id')); break;
       case 'prev': nav(-1); break;

@@ -670,16 +670,25 @@ html.fine .to-o:not([aria-disabled="true"]):hover{border-color:rgba(134,242,94,.
 .to-opts.ma .to-k{border-radius:8px}
 .to-o.ok.miss{border-style:dashed;background:rgba(63,174,42,.06)}
 .to-o.ok.miss .to-k{background:none;color:var(--grx)}
-/* a typed-answer question: the box, then the feedback's "count it right" line */
+/* a typed-answer question: the box (it grows with the answer), a line on what does not count with
+   the button that checks or goes on (touch screens only: there the keyboard covers the footer), then
+   in the feedback what the answer has in common with the key, and the "count it right" line */
 .to-sa{display:grid;gap:8px}
 .to-sa-l{font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--mut)}
-.to-sai{display:block;width:100%;min-height:92px;padding:14px 16px;border-radius:16px;border:1px solid var(--line2);background:rgba(238,242,232,.04);color:var(--ink);
-  font-family:var(--body);font-size:17px;line-height:1.5;resize:vertical;transition:border-color .2s,box-shadow .2s,background .2s}
+.to-sai{display:block;width:100%;min-height:92px;max-height:45vh;padding:14px 16px;border-radius:16px;border:1px solid var(--line2);background:rgba(238,242,232,.04);color:var(--ink);
+  font-family:var(--body);font-size:17px;line-height:1.5;resize:none;overflow-y:auto;transition:border-color .2s,box-shadow .2s,background .2s}
 .to-sai::placeholder{color:var(--dim);opacity:1}
 .to-sai:focus{outline:none;border-color:var(--grx);box-shadow:0 0 0 3px rgba(134,242,94,.18)}
 .to-sai[readonly]{resize:none;cursor:default}
 .to-sa.ok .to-sai{border-color:var(--grx);background:rgba(63,174,42,.13)}
 .to-sa.no .to-sai{border-color:var(--red);background:rgba(255,122,107,.08)}
+.to-sa-bar{display:flex;align-items:center;gap:10px 14px}
+.to-sa-tip{flex:1;min-width:0;font-size:13px;line-height:1.45;color:var(--mut);text-wrap:pretty}
+.to-btn.to-sa-go{flex:none;min-height:40px;padding:0 18px;font-size:12.5px}
+html:not(.touch) .to-sa-go{display:none}
+.to-cmp{display:grid;gap:4px;margin:10px 0 0;padding:0;list-style:none;font-size:14px;line-height:1.5;color:var(--mut)}
+.to-cmp li{position:relative;padding-left:16px;overflow-wrap:anywhere}
+.to-cmp li::before{content:"";position:absolute;left:3px;top:.62em;width:5px;height:5px;border-radius:50%;background:var(--amb)}
 .to-sa-own{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px;font-size:14px;line-height:1.5;color:var(--mut)}
 .to-btn.to-sa-b{min-height:38px;padding:0 16px;font-size:12px}
 .to-sa-v{padding:12px 14px;border-radius:14px;border:1px solid var(--line2);font-size:15px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
