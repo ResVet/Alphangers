@@ -73,7 +73,6 @@
       "topics": 2,
       "file": "/cbt/o4t2.676e0b88b7.bin",
       "bytes": 505,
-      "new": true,
       "kind": "ospe"
     },
     {
@@ -86,6 +85,31 @@
       "topics": 2,
       "file": "/cbt/o4h.7852899f72.bin",
       "bytes": 611,
+      "kind": "ospe"
+    },
+    {
+      "id": "o4r1",
+      "kv": 1,
+      "name": "Blok 4",
+      "title": "Rekap anatomi bagian 1",
+      "sem": "Semester 1",
+      "n": 2,
+      "topics": 1,
+      "file": "/cbt/o4r1.f6532ea0e1.bin",
+      "bytes": 458,
+      "new": true,
+      "kind": "ospe"
+    },
+    {
+      "id": "o4r2",
+      "kv": 1,
+      "name": "Blok 4",
+      "title": "Rekap anatomi bagian 2",
+      "sem": "Semester 1",
+      "n": 1,
+      "topics": 1,
+      "file": "/cbt/o4r2.3ddcc5d353.bin",
+      "bytes": 290,
       "new": true,
       "kind": "ospe"
     }

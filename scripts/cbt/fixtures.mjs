@@ -169,9 +169,9 @@ const o4 = {
   ],
 };
 
-// Two more OSPE Blok 4 banks with the same name as o4, so the page tells the three apart by
-// their title. No pictures: ordinary multiple choice, a typed answer, and one question that asks
-// for both right options, with an explanation.
+// More OSPE Blok 4 banks with the same name as o4, so the page tells them apart by their
+// title. No pictures: ordinary multiple choice, a typed answer, and one question that asks for
+// both right options, with an explanation.
 const o4t2 = {
   id: 'o4t2', kind: 'ospe', name: 'Blok 4', title: 'Anatomi tahap 2', sem: 'Semester 1',
   topics: { atas: 'Lengan', dada: 'Dinding dada' },
@@ -191,7 +191,25 @@ const o4h = {
   ],
 };
 
-const meta = { b3: { new: true }, o4t2: { new: true }, o4h: { new: true } };
+// The two rekap sets are the newest OSPE Blok 4 cards: a table row as a question with seven
+// options (picked with the number keys), and a typed answer with two accepted spellings.
+const o4r1 = {
+  id: 'o4r1', kind: 'ospe', name: 'Blok 4', title: 'Rekap anatomi bagian 1', sem: 'Semester 1',
+  topics: { rangka: 'Rangka' },
+  q: [
+    { id: 'v01', t: 'mc', tp: 'rangka', q: 'Tulang paha disebut…', o: ['Os tibia', 'Os fibula', 'Os femur', 'Os patella', 'Os humerus', 'Os radius', 'Os ulna'], a: [2] },
+    { id: 'v02', t: 'mc', tp: 'rangka', q: 'Tulang yang membentuk rahang bawah adalah…', o: ['Maxilla', 'Mandibula', 'Os zygomaticum', 'Os nasale'], a: [1] },
+  ],
+};
+const o4r2 = {
+  id: 'o4r2', kind: 'ospe', name: 'Blok 4', title: 'Rekap anatomi bagian 2', sem: 'Semester 1',
+  topics: { napas: 'Pernapasan' },
+  q: [
+    { id: 'w01', t: 'sa', tp: 'napas', q: 'Sebutkan otot utama pernapasan yang memisahkan rongga dada dan perut.', a: ['Diaphragma', 'Diafragma'] },
+  ],
+};
+
+const meta = { b3: { new: true }, o4r1: { new: true }, o4r2: { new: true } };
 const master = parseSecret(SECRET);
 
 async function put(name, bytes) {
@@ -231,7 +249,7 @@ async function sealBank(src, kv = 1) {
 
 await mkdir(OUT, { recursive: true });
 for (const f of await readdir(OUT)) if (f.endsWith('.bin')) await rm(join(OUT, f));
-const banks = [await sealBank(b2), await sealBank(b3), await sealBank(b4), await sealBank(o3), await sealBank(o4), await sealBank(o4t2), await sealBank(o4h)];
+const banks = [await sealBank(b2), await sealBank(b3), await sealBank(b4), await sealBank(o3), await sealBank(o4), await sealBank(o4t2), await sealBank(o4h), await sealBank(o4r1), await sealBank(o4r2)];
 const manifest = { v: 1, note: 'Fake banks for tests and the mock build. Made by scripts/cbt/fixtures.mjs.', secret: SECRET, banks };
 await writeFile(join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 console.log(banks.map((b) => `${b.file} ${b.bytes} B, ${b.n} soal`).join('\n'));

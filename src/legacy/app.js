@@ -64,11 +64,11 @@ function svgI(id){ return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICON
 // absent): its blok cards, where its preferences are kept, and the page-text keys of the few texts
 // that differ between the kinds (src/copy/tryout.js): the name on the access card, the crumb in
 // the bar, the name of the timed mode and the page note. Every other text is shared. The OSPE
-// cards run newest first, and a blok may have more than one bank (o4t2 and o4h are Blok 4 next
-// to o4): a card's number comes from the blok in its id.
+// cards run newest first, and a blok may have more than one bank (o4r1, o4r2, o4t2 and o4h are
+// Blok 4 next to o4): a card's number comes from the blok in its id.
 var TKIND = {
   tryout: { bloks: ['b1', 'b2', 'b3', 'b4'], def: 'b2', name: 'to.pass', crumb: 'to.crumb', sim: 'to.sim', pref: 'pref', note: 'to.note', noteWhat: 'Catatan buat halaman try out' },
-  ospe: { bloks: ['o4t2', 'o4h', 'o4', 'o3', 'o2', 'o1'], def: 'o4t2', name: 'to.ospe.pass', crumb: 'to.ospe.crumb', sim: 'to.ospe.sim', pref: 'pref.ospe', note: 'to.ospe.note', noteWhat: 'Catatan buat halaman try out OSPE' }
+  ospe: { bloks: ['o4r1', 'o4r2', 'o4t2', 'o4h', 'o4', 'o3', 'o2', 'o1'], def: 'o4r1', name: 'to.ospe.pass', crumb: 'to.ospe.crumb', sim: 'to.ospe.sim', pref: 'pref.ospe', note: 'to.ospe.note', noteWhat: 'Catatan buat halaman try out OSPE' }
 };
 function isTry(c){ return !!(c && c.kind && Object.prototype.hasOwnProperty.call(TKIND, c.kind)); }
 var CH = [], BY = {}, URLS = {}, TOTAL = '00';
@@ -765,7 +765,8 @@ function makeTry(KIND){
     return b || null;
   }
   function bloks(){ var ids = K.bloks.slice(); MAN.banks.forEach(function(m){ if(m && ids.indexOf(m.id) < 0) ids.push(m.id); }); return ids; }
-  var TFK = ['B', 'S'], MCK = 'ABCDE';
+  // option letters: up to seven options (a table row of seven columns), so A to G
+  var TFK = ['B', 'S'], MCK = 'ABCDEFG';
 
   // stored data
   function stats(bid){ return get('stat.' + bid, {}); }            // id -> [seen, wrong, lastOk, ts]
@@ -1415,7 +1416,7 @@ function makeTry(KIND){
     progSet(Object.keys(S.ans).length / S.ids.length);
     renderFoot(); navSync(); hydrate(qEl);
     if(q.t === 'sa') saFit();
-    var kh = $('#toKeys', panel); if(kh) kh.innerHTML = (q.t === 'tf' ? '<kbd>B</kbd> / <kbd>S</kbd> ' + kHTML('to.keys.pick') : q.t === 'sa' ? kHTML('to.keys.type') : '<kbd>A</kbd>-<kbd>' + MCK[Math.min(order.length, MCK.length) - 1] + '</kbd> ' + kHTML('to.keys.pick')) + ' · <kbd>Enter</kbd> ' + kHTML(S.mode === 'latihan' ? 'to.keys.chk' : 'to.keys.next') + ' · <kbd>←</kbd> <kbd>→</kbd> ' + kHTML('to.keys.move') + ' · <kbd>F</kbd> ' + kHTML('to.keys.flag');
+    var kh = $('#toKeys', panel); if(kh) kh.innerHTML = (q.t === 'tf' ? '<kbd>B</kbd> / <kbd>S</kbd> ' + kHTML('to.keys.pick') : q.t === 'sa' ? kHTML('to.keys.type') : (order.length > 5 ? '<kbd>1</kbd>-<kbd>' + order.length + '</kbd> ' : '<kbd>A</kbd>-<kbd>' + MCK[order.length - 1] + '</kbd> ') + kHTML('to.keys.pick')) + ' · <kbd>Enter</kbd> ' + kHTML(S.mode === 'latihan' ? 'to.keys.chk' : 'to.keys.next') + ' · <kbd>←</kbd> <kbd>→</kbd> ' + kHTML('to.keys.move') + ' · <kbd>F</kbd> ' + kHTML('to.keys.flag');
     if(focus){ try{ $('#toQt', panel).focus({ preventScroll: true }); }catch(e){} }
     curReset(); bindCursor(panel);
   }
@@ -2146,7 +2147,9 @@ function makeTry(KIND){
     if(paused){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); setPause(false); } return; }
     var q = B(S.blok).by[S.ids[S.cur]], order = qOrder(S.ids[S.cur]), k = e.key, d = -1;
     if(q.t === 'tf'){ if(k === '1' || k === 'b' || k === 'B') d = 0; else if(k === '2' || k === 's' || k === 'S') d = 1; }
-    else if(q.t !== 'sa'){ var n = '12345'.indexOf(k); if(n < 0) n = 'abcde'.indexOf(k.toLowerCase()); if(k.length === 1 && n >= 0 && n < order.length) d = n; }
+    // a number picks the option in that place, and so does its letter up to E; past five options
+    // only numbers do, because F flags the question and J and K move
+    else if(q.t !== 'sa'){ var n = '1234567'.indexOf(k); if(n < 0 && order.length <= 5) n = 'abcde'.indexOf(k.toLowerCase()); if(k.length === 1 && n >= 0 && n < order.length) d = n; }
     // a held letter key repeats; on checkboxes (ma) that would tick and untick by turns, so only
     // the first press counts there
     if(d >= 0 && !navIsOpen){ e.preventDefault(); if(e.repeat && q.ma) return; pick(order[d]); var bt = $$('.to-o', panel)[d]; if(bt) bt.focus({ preventScroll: true }); return; }

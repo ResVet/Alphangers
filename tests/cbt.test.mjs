@@ -1031,6 +1031,7 @@ test('the seal script lists a bank under its kind of try out, and an explanation
       q: [
         { id: 'd1-03', t: 'mc', tp: 'sel', q: 'Epitel pada alveolus paru-paru adalah', o: ['Kubus selapis', 'Silindris selapis', 'Pipih selapis', 'Transisional'], a: [2] },
         { id: 'post34-01', t: 'mc', tp: 'sel', q: 'Otot yang menutup rahang adalah', o: ['Buccinator', 'Masseter', 'Orbicularis oris'], a: [1] },
+        { id: 't9-no3', t: 'mc', tp: 'sel', q: 'Organel nomor 3 pada gambar sel adalah', o: ['Nukleus', 'Mitokondria', 'Ribosom', 'Lisosom', 'Badan Golgi', 'Sentriol', 'Vakuola'], a: [4] },
       ],
     };
   });
@@ -1047,6 +1048,7 @@ test('the seal script lists a bank under its kind of try out, and an explanation
   assert.equal('e' in bank.q[0], false);
   assert.equal(bank.q[0].a[0], 2);
   assert.deepEqual(bank.q[1].o, ['Buccinator', 'Masseter', 'Orbicularis oris'], 'a question may have three options');
+  assert.equal(bank.q[2].o.length, 7, 'and as many as seven, for a table row of seven columns');
   rmSync(dir, { recursive: true });
   rmSync(out, { recursive: true });
 });
@@ -1128,7 +1130,7 @@ test('the seal script refuses bad input and then writes nothing', () => {
     'unknown topic': (f) => (q(f).tp = 'nope'),
     'repeated question id': (f) => (q(f, 1).id = 'q001'),
     'two options': (f) => (q(f).o = ['a', 'b']),
-    'six options': (f) => (q(f).o = ['a', 'b', 'c', 'd', 'e', 'f']),
+    'eight options': (f) => (q(f).o = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']),
     'true/false with three': (f) => (f.b2.q[1].o = ['Benar', 'Salah', 'Mungkin']),
     'empty option': (f) => (q(f).o[2] = ' '),
     'unknown type': (f) => (q(f).t = 'essay'),

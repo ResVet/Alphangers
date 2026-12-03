@@ -328,13 +328,13 @@ for (const [w, h] of [[390, 844], [1280, 800]]) {
     assert.equal(await s.ev(() => document.title), 'Try Out OSPE · ALPHANGERS');
     assert.equal(await s.ev(() => document.querySelector('.p-ttl').textContent.replace(/\s+/g, ' ').trim()), 'Try Out OSPE');
 
-    // home: newest first. Blok 4 has three banks, all numbered 04 and told apart by their title,
+    // home: newest first. Blok 4 has five banks, all numbered 04 and told apart by their title,
     // the two new ones marked Baru; Blok 3 has the OSPE credit; Blok 1 and 2 have no bank yet
-    assert.deepEqual(await s.ev(() => [...document.querySelectorAll('.to-blk')].map((b) => b.dataset.b)), ['o4t2', 'o4h', 'o4', 'o3', 'o2', 'o1']);
+    assert.deepEqual(await s.ev(() => [...document.querySelectorAll('.to-blk')].map((b) => b.dataset.b)), ['o4r1', 'o4r2', 'o4t2', 'o4h', 'o4', 'o3', 'o2', 'o1']);
     const heads = await s.ev(() => [...document.querySelectorAll('.to-blk')].map((b) => [b.dataset.b, b.querySelector('.to-bn').textContent, b.querySelector('[data-k$=".name"]').textContent, !!b.querySelector('.to-nb')]));
-    assert.deepEqual(heads, [['o4t2', '04', 'Blok 4', true], ['o4h', '04', 'Blok 4', true], ['o4', '04', 'Blok 4', false], ['o3', '03', 'Blok 3', false], ['o2', '02', 'Blok 2', false], ['o1', '01', 'Blok 1', false]]);
-    assert.deepEqual(await s.ev(() => ['o4t2', 'o4h', 'o4'].map((b) => document.querySelector(`.to-blk.on[data-b="${b}"] .to-bs`).textContent)), ['Anatomi tahap 2', 'Histologi', 'Anatomi tahap 1']);
-    assert.equal(await s.ev(() => document.querySelector('.to-blk.on[data-b="o4t2"] .to-nb').textContent), 'Baru');
+    assert.deepEqual(heads, [['o4r1', '04', 'Blok 4', true], ['o4r2', '04', 'Blok 4', true], ['o4t2', '04', 'Blok 4', false], ['o4h', '04', 'Blok 4', false], ['o4', '04', 'Blok 4', false], ['o3', '03', 'Blok 3', false], ['o2', '02', 'Blok 2', false], ['o1', '01', 'Blok 1', false]]);
+    assert.deepEqual(await s.ev(() => ['o4r1', 'o4r2', 'o4t2', 'o4h', 'o4'].map((b) => document.querySelector(`.to-blk.on[data-b="${b}"] .to-bs`).textContent)), ['Rekap anatomi bagian 1', 'Rekap anatomi bagian 2', 'Anatomi tahap 2', 'Histologi', 'Anatomi tahap 1']);
+    assert.equal(await s.ev(() => document.querySelector('.to-blk.on[data-b="o4r1"] .to-nb').textContent), 'Baru');
     assert.deepEqual(await s.ev(() => [...document.querySelectorAll('.to-blk.off')].map((b) => [b.dataset.b, b.dataset.n])), [['o2', '2'], ['o1', '1']]);
     const card = await s.ev(() => { const b = document.querySelector('.to-blk.on[data-b="o3"]'); return [b.querySelector('.to-bm').textContent, b.querySelector('.to-bby').textContent]; });
     assert.equal(card[1], 'Disusun Praktikum Alphangers');
@@ -424,10 +424,10 @@ for (const [w, h] of [[390, 844], [1280, 800]]) {
 }
 
 for (const [w, h] of [[390, 844], [1280, 800]]) {
-  test(`Try Out OSPE, three banks in Blok 4: each named with its title wherever the page names it (${w}x${h})`, async () => {
+  test(`Try Out OSPE, five banks in Blok 4: each named with its title wherever the page names it (${w}x${h})`, async () => {
     const s = await open({ cbt: 'ok', w, h, ch: 'tryout-ospe', ready: '.to-blk.on[data-b="o4t2"]' });
     const crumb = () => s.ev(() => document.querySelector('.p-crumb').textContent);
-    assert.ok(await fits(s), 'six cards fit');
+    assert.ok(await fits(s), 'eight cards fit');
     await s.page.click('.to-blk.on[data-b="o4t2"]');
     await gate(s, 'masuk');
     assert.equal(await crumb(), 'Try Out OSPE · Blok 4 · Anatomi tahap 2');
@@ -492,6 +492,67 @@ for (const [w, h] of [[390, 844], [1280, 800]]) {
     assert.equal(await crumb(), 'Try Out OSPE · Blok 4 · Histologi');
     assert.equal(await s.ev(() => localStorage.getItem('alpha.to.v1.hist.o4h')), null);
     assert.equal(await s.ev(() => JSON.parse(localStorage.getItem('alpha.to.v1.hist.o4t2')).length), 1);
+    await done(s);
+  });
+}
+
+for (const [w, h] of [[390, 844], [1280, 800]]) {
+  test(`Try Out OSPE, a table row as a question: seven options, picked by number on a keyboard (${w}x${h})`, async () => {
+    const s = await open({ cbt: 'ok', w, h, ch: 'tryout-ospe', ready: '.to-blk.on[data-b="o4r1"]' });
+    await s.page.click('.to-blk.on[data-b="o4r1"]');
+    await gate(s, 'masuk');
+    await s.page.click('[data-act="gin"]');
+    await s.page.waitForSelector('.to-start', { timeout: 10000 });
+    assert.equal(await s.ev(() => document.querySelector('.p-crumb').textContent), 'Try Out OSPE · Blok 4 · Rekap anatomi bagian 1');
+    await s.page.click('[data-act="sq"]');
+    await s.page.click('[data-act="so"]');
+    await s.page.click('.to-start');
+    await s.page.waitForSelector('#toQ .to-o');
+    const picked = () => s.ev(() => [...document.querySelectorAll('#toQ .to-o.pick')].map((b) => b.dataset.o));
+    assert.deepEqual(await s.ev(() => [...document.querySelectorAll('#toQ .to-o .to-k')].map((k) => k.textContent)), ['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+    assert.ok(await fits(s), 'seven options fit');
+    await axe(s, 'a question with seven options');
+    await shot(s, 'ospe-seven-options');
+    if (w >= 900) {
+      // past five options a number picks and a letter does not: F flags the question, J and K move
+      assert.match(await s.ev(() => document.getElementById('toKeys').textContent), /^1-7 pilih · Enter cek/);
+      await s.page.keyboard.press('c');
+      assert.deepEqual(await picked(), []);
+      await s.page.keyboard.press('7');
+      assert.deepEqual(await picked(), ['6']);
+      await s.page.keyboard.press('3');
+      assert.deepEqual(await picked(), ['2']);
+      await s.page.keyboard.press('Enter');
+    } else {
+      await s.page.click('.to-o[data-o="6"]');
+      await s.page.click('.to-o[data-o="2"]');
+      assert.deepEqual(await picked(), ['2']);
+      await s.page.click('[data-act="check"]');
+    }
+    await s.page.waitForSelector('.to-fb.ok');
+    assert.equal(await s.ev(() => document.querySelector('#toQ .to-o.ok .to-k').textContent), 'C');
+
+    // the next question has four options: letters pick again
+    await s.page.click('#toFoot [data-act="next"]');
+    await s.page.waitForFunction(() => document.querySelectorAll('#toQ .to-o').length === 4);
+    if (w >= 900) {
+      assert.match(await s.ev(() => document.getElementById('toKeys').textContent), /^A-D pilih · Enter cek/);
+      await s.page.keyboard.press('b');
+      assert.deepEqual(await picked(), ['1']);
+      await s.page.keyboard.press('Enter');
+    } else {
+      await s.page.click('.to-o[data-o="1"]');
+      await s.page.click('[data-act="check"]');
+    }
+    await s.page.waitForSelector('.to-fb.ok');
+    await s.page.click('#toFoot [data-act="finish"]');
+    await s.page.click('.to-dlg [data-dok]');
+    await s.page.waitForSelector('#toScore');
+    assert.equal(await s.ev(() => document.getElementById('toScore').textContent), '100,0');
+    await s.page.click('[data-act="review"]');
+    await s.page.waitForSelector('.to-review');
+    assert.deepEqual(await s.ev(() => [...document.querySelectorAll('.to-review .to-opts')[0].querySelectorAll('.to-k')].map((k) => k.textContent)), ['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+    assert.ok(await fits(s), 'review fits');
     await done(s);
   });
 }
